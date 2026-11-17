@@ -537,6 +537,7 @@ module.exports.registerCallbacks = function(bot, deps) {
     if (!ctx.from) return;
     const _raw = ctx.callbackQuery?.data, cbId = ctx.callbackQuery?.id;
     if (!_raw || CBDedup.isDupe(cbId)) return;
+    if (_raw.startsWith('btnmode_')) return require('../utils/button_mode').handleAdminCallback(ctx, _raw); // ✅ طريقة عرض الأزرار
 
     // 🛡️ شبكة أمان: امسح أي state عالقة عند أي ضغطة زر (تنقل/رجوع/إلغاء)،
     // إلا الأزرار اللي هي خطوة داخل ويزارد وتحتاج تقرا الحالة القديمة باش تكمل

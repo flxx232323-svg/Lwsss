@@ -61,6 +61,7 @@ async function mainMenu(ctx){
     rows.push([btn('📊 الإحصائيات','mg_analytics'), btn('📜 السجلات','mg_logs')]);
   }
 
+  rows.push([btn('⚙️ طريقة عرض الأزرار','btnmode_open')]); // ✅ Inline / Reply لكل البوت
   rows.push([btn('🏠 القائمة الرئيسية','main_menu')]);
   return eos(ctx,text,{parse_mode:'Markdown',...build(rows)});
 }

@@ -113,7 +113,13 @@ try {
   const { Telegram } = require('telegraf');
   const _orig = Telegram.prototype.callApi;
   Telegram.prototype.callApi = async function (method, payload, opts) {
-    try { return await _orig.call(this, method, payload, opts); }
+    try {
+      // ✅ طريقة عرض الأزرار (Inline/Reply): نقطة تحويل واحدة لكل الرسائل الصادرة — utils/button_mode.js
+      let plan = null;
+      try { plan = await require('./utils/button_mode').beforeCall(this, _orig, method, payload); } catch (_) { plan = null; } // عطل الميزة لا يمنع أي رسالة
+      if (plan) return plan.result !== undefined ? plan.result : await _orig.call(this, plan.method, plan.payload, opts);
+      return await _orig.call(this, method, payload, opts);
+    }
     catch (e) {
       if (!/not modified/i.test(e.message || '')) console.error('[TG-FAIL]', method, '-', e.message);
       throw e;
@@ -421,6 +427,7 @@ bot.use(async (ctx, next) => {
     await next();
   }
 });
+bot.use(require('./utils/button_mode').textMiddleware(bot)); // ✅ ضغطات لوحة الكتابة (Reply) → callback_query اصطناعي بنفس المعالج
 bot.use(rateLimit);
 
 // 🏗 إنشاء جداول member cards عند البدء
@@ -659,6 +666,7 @@ async function launch() {
     await require('./database/db').initBankTables().catch(() => {});
     await require('./handlers/millionaire').initMillionaireSchema().catch(() => {}); // ✅ كانت معرَّفة وغير مستدعاة أبداً — سبب فشل حفظ نتائج "من سيربح المليون"
     await initPersistentStates();
+    await require('./utils/button_mode').init().catch(e => logger.error('[ButtonMode] init: ' + e.message)); // الوضع المحفوظ في PostgreSQL
     logger.info('✅ DB ready');
 
     await Promise.all([loadMaintenance(), loadAllStates().catch(() => {})]);
