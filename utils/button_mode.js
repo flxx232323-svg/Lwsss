@@ -34,6 +34,34 @@ const SEND_METHODS = new Set([
 const NON_CONVERTIBLE = ['url', 'web_app', 'login_url', 'switch_inline_query', 'switch_inline_query_current_chat',
   'switch_inline_query_chosen_chat', 'callback_game', 'pay', 'copy_text'];
 
+const LAYOUT_KEY = 'button_layout';
+const LAYOUTS = Object.freeze({ GRID2: 'grid2', ASIS: 'asis' });
+const GRID_MAX_LABEL = 24;               // أطول نص (بالأحرف) يُجمَّع مع زر آخر في صف واحد
+const EDIT_METHODS = new Set(['editMessageText', 'editMessageCaption', 'editMessageReplyMarkup']);
+const NAV_RE = /^(?:◀️|🏠|⬅️|↩️|🔙)|رجوع|الرئيسية/;   // أزرار تنقل: لا تُدمَج مع غيرها
+
+const labelLen = t => Array.from(String(t == null ? '' : t)).length;
+// زر يصلح للتجميع في شبكة: غير ملوّن، غير تنقل، نصه ليس طويلاً
+const isPackable = b => !!b && typeof b === 'object' && !b.style
+  && !NAV_RE.test(String(b.text == null ? '' : b.text).trim()) && labelLen(b.text) <= GRID_MAX_LABEL;
+
+/**
+ * شبكة 2×2: كل أزرار منفردة متتالية صالحة للتجميع تُرتَّب زوجين في كل صف.
+ * تبقى كما هي: الصفوف التي فيها زران فأكثر، أزرار التنقل (رجوع/الرئيسية)، الأزرار الملوّنة، والنصوص الطويلة.
+ * لا تغيّر ترتيب الأزرار ولا بياناتها، ولا تعدّل المدخل.
+ */
+function layoutGrid(rows) {
+  if (!Array.isArray(rows)) return rows;
+  const out = []; let buf = [], changed = false;
+  const flush = () => { if (buf.length > 1) changed = true; for (let i = 0; i < buf.length; i += 2) out.push(buf.slice(i, i + 2)); buf = []; };
+  for (const row of rows) {
+    if (Array.isArray(row) && row.length === 1 && isPackable(row[0])) buf.push(row[0]);
+    else { flush(); out.push(row); }
+  }
+  flush();
+  return changed ? out : rows;          // لم يتغير شيء: يُعاد المدخل نفسه (فلا يُعاد بناء الطلب)
+}
+
 const isPrivateChatId = id => {
   if (typeof id === 'number') return id > 0;
   if (typeof id === 'string' && /^-?\d+$/.test(id)) return Number(id) > 0;
@@ -78,6 +106,7 @@ function createButtonMode(deps = {}) {
   const timers = deps.timers || { setTimeout, setInterval };
   const state = {
     mode: MODES.INLINE,
+    layout: LAYOUTS.GRID2,
     loaded: false,
     maps: new Map(),            // chatId -> { m: Map(label->data), rows, active }
     noRec: new Set(),           // محادثات تأكدنا أنه لا سجل لها في القاعدة
@@ -91,6 +120,8 @@ function createButtonMode(deps = {}) {
 
   // ───────────── الوضع (PostgreSQL) ─────────────
   const normalizeMode = v => (v === MODES.REPLY ? MODES.REPLY : MODES.INLINE);
+  const normalizeLayout = v => (v === LAYOUTS.ASIS ? LAYOUTS.ASIS : LAYOUTS.GRID2);
+  const getLayout = () => state.layout;
   const getMode = () => state.mode;
   const isReply = () => state.mode === MODES.REPLY;
 
@@ -98,6 +129,7 @@ function createButtonMode(deps = {}) {
     const v = await db().getSetting(MODE_KEY);
     const m = normalizeMode(v);
     if (m !== state.mode) { state.mode = m; state.cleared.clear(); }
+    try { state.layout = normalizeLayout(await db().getSetting(LAYOUT_KEY)); } catch (_) { /* يبقى التخطيط الحالي */ }
     state.loaded = true;
     return state.mode;
   }
@@ -116,6 +148,13 @@ function createButtonMode(deps = {}) {
     await db().setSetting(MODE_KEY, mode);          // لو فشل الحفظ يُرمى الخطأ ويبقى الوضع القديم
     state.mode = mode; state.cleared.clear(); state.loaded = true;
     return mode;
+  }
+
+  async function setLayout(layout) {
+    if (layout !== LAYOUTS.GRID2 && layout !== LAYOUTS.ASIS) throw new TypeError('button_layout: تخطيط غير معروف: ' + layout);
+    await db().setSetting(LAYOUT_KEY, layout);       // لو فشل الحفظ يُرمى الخطأ ويبقى التخطيط القديم
+    state.layout = layout;
+    return layout;
   }
 
   // ───────────── خرائط الأزرار لكل محادثة ─────────────
@@ -211,7 +250,25 @@ function createButtonMode(deps = {}) {
    *   {result}        → لا تُنفّذ شيئاً وأعد هذه النتيجة
    * أي خطأ داخلي يعيد null (لا يجوز أن تتعطل الرسائل بسبب هذه الميزة).
    */
-  async function beforeCall(telegram, orig, method, payload) {
+  async function beforeCall(telegram, orig, method, payload0) {
+    try {
+      if (!payload0 || typeof payload0 !== 'object') return null;
+      // شبكة 2×2 (المحادثات الخاصة فقط، في الوضعين): تُعاد صياغة الصفوف قبل أي تحويل آخر
+      const payload = applyLayout(method, payload0);
+      const plan = await route(telegram, orig, method, payload);
+      if (plan) return plan;
+      return payload !== payload0 ? { method, payload } : null;
+    } catch (e) { log('[ButtonMode] beforeCall: ' + e.message); return null; }
+  }
+  function applyLayout(method, payload) {
+    if (state.layout !== LAYOUTS.GRID2 || !(SEND_METHODS.has(method) || EDIT_METHODS.has(method))) return payload;
+    if (payload.inline_message_id || !isPrivateChatId(payload.chat_id)) return payload;
+    const rm = parseMarkup(payload.reply_markup);
+    if (!rm || !Array.isArray(rm.inline_keyboard)) return payload;
+    const rows = layoutGrid(rm.inline_keyboard);
+    return rows === rm.inline_keyboard ? payload : { ...payload, reply_markup: { ...rm, inline_keyboard: rows } };
+  }
+  async function route(telegram, orig, method, payload) {
     try {
       if (!payload || typeof payload !== 'object') return null;
 
@@ -273,6 +330,7 @@ function createButtonMode(deps = {}) {
       'الوضع الحالي: *' + LABELS[cur] + '*\n\n' +
       '• *Inline Keyboard*: الأزرار تظهر أسفل رسائل البوت.\n' +
       '• *Reply Keyboard*: الأزرار تظهر في لوحة الكتابة.\n\n' +
+      'تخطيط الأزرار: *' + (state.layout === LAYOUTS.GRID2 ? 'شبكة 2×2' : 'صف واحد لكل زر') + '*\n\n' +
       'يُطبَّق فوراً على كل المستخدمين ويبقى بعد إعادة تشغيل البوت.\n' +
       'ملاحظة: Reply للمحادثات الخاصة فقط، والقروبات تبقى Inline. والقوائم التي فيها روابط تبقى Inline.';
     const mark = m => (cur === m ? '✅ ' : '');
@@ -283,6 +341,7 @@ function createButtonMode(deps = {}) {
         reply_markup: { inline_keyboard: [
           [{ text: mark(MODES.INLINE) + 'Inline Keyboard', callback_data: 'btnmode_set_inline' }],
           [{ text: mark(MODES.REPLY) + 'Reply Keyboard', callback_data: 'btnmode_set_reply' }],
+          [{ text: '🔲 شبكة 2×2: ' + (state.layout === LAYOUTS.GRID2 ? '✅ مفعّلة' : '⬜ معطّلة'), callback_data: 'btnmode_layout_toggle' }],
           [{ text: '◀️ رجوع', callback_data: 'mg_menu' }],
         ] },
       },
@@ -296,6 +355,11 @@ function createButtonMode(deps = {}) {
       try { await setMode(target); }
       catch (e) { log('[ButtonMode] set: ' + e.message); return answer('⚠️ تعذّر حفظ الوضع، حاول لاحقاً', true); }
       await answer('✅ تم التحويل إلى ' + LABELS[target]);
+    } else if (data === 'btnmode_layout_toggle') {
+      const next = state.layout === LAYOUTS.GRID2 ? LAYOUTS.ASIS : LAYOUTS.GRID2;
+      try { await setLayout(next); }
+      catch (e) { log('[ButtonMode] layout: ' + e.message); return answer('⚠️ تعذّر حفظ التخطيط، حاول لاحقاً', true); }
+      await answer(next === LAYOUTS.GRID2 ? '✅ شبكة 2×2 مفعّلة' : '✅ عاد صف واحد لكل زر');
     } else if (data === 'btnmode_open') {
       await answer();
     } else { return answer(); }
@@ -305,10 +369,10 @@ function createButtonMode(deps = {}) {
   }
 
   return {
-    MODES, getMode, isReply, setMode, init, refreshMode,
+    MODES, getMode, isReply, setMode, getLayout, setLayout, init, refreshMode,
     beforeCall, textMiddleware, handleAdminCallback, panel, lookup, toReplyMarkup,
     _state: state, _remember: remember, _markSynthetic: markSynthetic, _isSynthetic: isSynthetic,
   };
 }
 
-module.exports = { createButtonMode, toReplyMarkup, MODES, MODE_KEY, MAP_PREFIX, SYN, ...createButtonMode({ log: m => { try { require('./logger').error(m); } catch (_) { console.error(m); } } }) };
+module.exports = { createButtonMode, toReplyMarkup, layoutGrid, MODES, LAYOUTS, MODE_KEY, LAYOUT_KEY, MAP_PREFIX, SYN, ...createButtonMode({ log: m => { try { require('./logger').error(m); } catch (_) { console.error(m); } } }) };
