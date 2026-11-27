@@ -1366,7 +1366,7 @@ if(data.startsWith('mg_resolve_report_')){const rid=data.replace('mg_resolve_rep
 
   if(data==='mg_restore'){if(!ctx.isOwner) return ctx.answerCbQuery('🚫 للمالك فقط',{show_alert:true}).catch(()=>{});setState(uid,{type:'mg_awaiting_restore'});return eos(ctx,'♻️ *استعادة كاملة*\n\n⚠️ سيُستبدل كل شيء: مستخدمين، ملفات، بنك، ألعاب، حماية، ردود تلقائية!\n\nأرسل ملف `.json` من "نسخ احتياطي":',{parse_mode:'Markdown',...build([back('mg_menu')])});}
   // 📢 البث للكل — مربوط بصلاحية 'broadcast' الموجودة في ALL_PERMS (Owner مسموح دائماً تلقائياً).
-  if(data==='mg_broadcast'){if(!(await botRequirePerm(ctx,'broadcast'))) return;setState(uid,{type:'mg_broadcast'});return ctx.reply('📢 رسالة البث:\n_(أو /cancel)_',{parse_mode:'Markdown'});}
+  if(data==='mg_broadcast'){if(!(await botRequirePerm(ctx,'broadcast'))) return;return require('../utils/message_batch').start(ctx);} // ✅ دفعة متعددة الوسائط
   // 🔒 كل ما يخص إدارة "الأدمنية أنفسهم" (إضافة/حذف/تحديد تخصص/تعديل صلاحيات) — Owner فقط دائماً.
   // هذا يمنع بالتحديد سيناريو privilege escalation: أدمن يمنح نفسه أو غيره صلاحية 'full'.
   if(data==='mg_add_admin'){if(!ctx.isOwner) return ctx.answerCbQuery('🚫 للمالك فقط',{show_alert:true}).catch(()=>{});setState(uid,{type:'mg_add_admin_id'});return ctx.reply('👤 ID المستخدم:\n_(أو /cancel)_',{parse_mode:'Markdown'});}

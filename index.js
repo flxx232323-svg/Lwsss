@@ -556,6 +556,7 @@ require('./handlers/whisper').register(bot); // 🤫 نظام الهمسة — �
 bot.use(gameAndBankMiddleware);   // الألعاب والبنك قبل auth
 bot.use(authMiddleware);
 bot.use(botAdminCheck);           // FIX: مستوى أعلى — لا nested
+bot.use(require('./utils/message_batch').middleware()); // ✅ التقاط رسائل الأدمن لدفعة البث (جلسة نشطة فقط)
 bot.use(groupProtectionMiddleware); // auto-reply + flood/spam/link
 
 bot.catch((err, ctx) => {
