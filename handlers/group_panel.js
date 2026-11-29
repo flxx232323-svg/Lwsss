@@ -219,9 +219,9 @@ async function showGroupsLeaderboard(ctx, opts = {}) {
 // ✅ تحقق موحّد من صلاحية إدارة قروب مُعيّن (Owner أو أدمن حقيقي في *هذا* القروب بالذات)
 // ✅ المرحلة 2: الفحص موحَّد في utils/group_auth.js — سياسة التجاوز هنا: مالك البوت فقط
 const groupAuth = require('../utils/group_auth');
-async function checkGroupAdmin(ctx, chatId) {
+async function checkGroupAdmin(ctx, chatId, opts = {}) {
   const uid = Number(ctx.uid || ctx.from?.id);
-  if (await groupAuth.isGroupAdmin(ctx, { chatId, userId: uid, bypass: groupAuth.BYPASS.OWNER })) return true;
+  if (await groupAuth.isGroupAdmin(ctx, { chatId, userId: uid, bypass: groupAuth.BYPASS.OWNER, ...(opts && opts.fresh ? { fresh: true } : {}) })) return true;
   await ctx.answerCbQuery('🚫 ليس لديك صلاحية إدارة هذا القروب', { show_alert: true }).catch(() => {});
   return false;
 }
@@ -434,9 +434,14 @@ async function handleCallback(ctx, data) {
   }
 
   if (data.startsWith('gp_msgone_')) {
+    // مؤلّف الدفعة المشترك (utils/message_batch): أي عدد ونوع من الرسائل. الصلاحية تُفحَص عند البدء وعند كل زر وعند التأكيد.
+    // المساران النصّيان القديمان (state gp_msgone في handleText/handleMedia) باقيان ولا يُفعَّلان من هنا.
     const chatId = data.replace('gp_msgone_', '');
-    await require('../utils/stateManager').setState(uid, { type: 'gp_msgone', chatId });
-    return ctx.reply('📢 ارسل الرسالة لهذا القروب:\n_(او /cancel)_', { parse_mode: 'Markdown' }).catch(() => {});
+    const mb = require('../utils/message_batch');
+    const grp = await get('SELECT title FROM group_chats WHERE chat_id=$1', [chatId]).catch(() => null);
+    const tgt = mb.groupTarget(chatId, grp && grp.title, (c, o) => checkGroupAdmin(c, chatId, o));
+    if (!tgt) return ctx.answerCbQuery('❌ معرّف القروب غير صالح', { show_alert: true }).catch(() => {});
+    return mb.start(ctx, tgt);
   }
 
   if (data === 'gp_invite_me_list') return handleInviteMeList(ctx);

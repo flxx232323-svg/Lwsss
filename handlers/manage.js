@@ -1379,17 +1379,13 @@ if(data.startsWith('mg_resolve_report_')){const rid=data.replace('mg_resolve_rep
   if(data.startsWith('mg_tp_')){if(!ctx.isOwner) return ctx.answerCbQuery('🚫 للمالك فقط',{show_alert:true}).catch(()=>{});const p=data.replace('mg_tp_','').split('_');const adminId=p[0];const perm=p.slice(1).join('_');const list=await adminsDb.getAll();const admin=list.find(a=>a.user_id==adminId);if(!admin) return ctx.answerCbQuery('❌').catch(()=>{});let perms=(admin.permissions||'').split(',').map(x=>x.trim()).filter(Boolean);if(perms.includes(perm)) perms=perms.filter(x=>x!==perm);else{if(perm==='full') perms=['full'];else{perms=perms.filter(x=>x!=='full');perms.push(perm);}}await adminsDb.updatePerms(adminId,perms.join(','));return showEditPerms(ctx,adminId);}
   if(data.startsWith('mg_profile_')) return showUserProfile(ctx,data.replace('mg_profile_',''));
 
-  // ── تواصل مع مستخدم ──
+  // ── تواصل مع مستخدم ── (مؤلّف الدفعة المشترك utils/message_batch: أي عدد ونوع من الرسائل؛
+  // مسار admin_contact النصي القديم باقٍ في handleText وbot/messages.js ولا يُفعَّل من هنا)
   if (data.startsWith('mg_contact_')) {
-    const cuid = data.replace('mg_contact_', '');
-    const { setState } = require('../utils/stateManager');
-    await setState(ctx.uid || ctx.from?.id, { type: 'admin_contact', targetId: cuid });
-    return eos(ctx,
-      '💬 *تواصل مع المستخدم*\n\n' +
-      'أرسل أي شيء — نص، صورة، فيديو، أو ستيكر\n' +
-      'وسيصله عبر البوت مباشرة.',
-      { parse_mode: 'Markdown', ...build([[btn('❌ إلغاء', 'mg_up_' + cuid)]]) }
-    );
+    const mb = require('../utils/message_batch');
+    const tgt = await mb.userTarget(data.replace('mg_contact_', ''));
+    if (!tgt) return ctx.answerCbQuery('❌ المستخدم غير موجود', { show_alert: true }).catch(() => {});
+    return mb.start(ctx, tgt);
   }
 
   if(data.startsWith('mg_ban_')){const bid=parseInt(data.replace('mg_ban_',''));await usersDb.ban(bid);cacheClearPrefix('admin_users_');cacheClear('ban_'+bid);await interactions.addLog(uid,'ban',String(bid));return showUsers(ctx);}
