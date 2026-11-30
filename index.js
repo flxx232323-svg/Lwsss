@@ -558,6 +558,7 @@ bot.use(authMiddleware);
 bot.use(botAdminCheck);           // FIX: مستوى أعلى — لا nested
 bot.use(require('./utils/message_batch').middleware()); // ✅ التقاط رسائل الأدمن لدفعة البث (جلسة نشطة فقط)
 bot.use(groupProtectionMiddleware); // auto-reply + flood/spam/link
+bot.use(require("./utils/private_auto_reply").middleware()); // رد تلقائي في الخاص
 
 bot.catch((err, ctx) => {
   if (!err.message.includes('is not modified'))
