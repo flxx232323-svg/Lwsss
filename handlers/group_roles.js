@@ -127,7 +127,7 @@ async function showRolesMenu(ctx, chatId) {
     rows.push([kbBtn('🗑 إزالة رتبة', 'gpx_rolerm_' + chatId)]);
   }
   rows.push([kbBtn('📜 شرح الصلاحيات', 'gpx_roleperms_' + chatId)]);
-  rows.push([kbBtn('◀️ رجوع', 'gp_view_' + chatId)]);
+  rows.push([kbBtn('◀️ رجوع', 'gah_home_' + chatId)]);
 
   return eos(ctx, text, { parse_mode: 'Markdown', ...kbBuild(rows) });
 }

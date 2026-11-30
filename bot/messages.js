@@ -570,6 +570,10 @@ module.exports.registerMessages = function(bot, deps) {
       if ((s?.type || '').startsWith('gp_')) return groupPanel.handleText(ctx, txt, s);
       if ((s?.type || '').startsWith('gm_')) return require('../handlers/group_members_panel').handleText(ctx, txt, s);
       if ((s?.type || '').startsWith('cg_')) return require('../handlers/game_builder_admin').handleText(ctx, txt, s);
+      if ((s?.type || '').startsWith('gah_')) {
+        const handled = await require('../handlers/group_admin_hub').handleText(ctx, txt, s).catch(() => false);
+        if (handled !== false) return;
+      }
       if ((s?.type || '').startsWith('gpx_')) {
         const handled = await require('../handlers/group_pro_panel').handleText(ctx, txt, s).catch(() => false);
         if (handled !== false) return;

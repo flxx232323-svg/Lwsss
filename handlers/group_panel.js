@@ -456,7 +456,7 @@ async function handleCallback(ctx, data) {
   if (data.startsWith('gp_roles_')) {
     const chatId = data.replace('gp_roles_', '');
     if (!(await checkGroupAdmin(ctx, chatId))) return;
-    return require('./group_roles').showRolesMenu(ctx, chatId);
+    return require('./group_admin_hub').showHub(ctx, chatId);
   }
 
   if (data.startsWith('gp_logs_')) {

@@ -444,6 +444,7 @@ module.exports.registerCallbacks = function(bot, deps) {
     { p: 'nat_',        fn: (ctx, d) => require('../handlers/nations').handleCallback(ctx, d) },
     { p: 'nation_',     fn: (ctx, d) => require('../handlers/nations').handleCallback(ctx, d) },
     { p: 'gpx_',        fn: (ctx, d) => require('../handlers/group_pro_panel').handleCallback(ctx, d) },
+    { p: 'gah_',        fn: (ctx, d) => require('../handlers/group_admin_hub').handleCallback(ctx, d) },
     { p: 'grp_sp_',     fn: hGrpSp },
     { p: 'grp_dl_',     fn: hGrpDl },
 
@@ -1463,7 +1464,7 @@ module.exports.registerCallbacks = function(bot, deps) {
           || data.startsWith('unmute_all_') || data.startsWith('tag_all_')
           || data.startsWith('close_list_') || data.startsWith('close_stats_')
           || data.startsWith('grp_stats_') || data === 'rules_ok'
-          || data.startsWith('ml_') || data.startsWith('gp_') || data.startsWith('gpx_')
+          || data.startsWith('ml_') || data.startsWith('gp_') || data.startsWith('gpx_') || data.startsWith('gah_')
           || data.startsWith('grp_register_') || data.startsWith('grp_reg_btn_')
           || data === 'mb_panel' || data.startsWith('gp_million') || data.startsWith('gp_guess')
           || data.startsWith('mlr_') || data.startsWith('mar_')
