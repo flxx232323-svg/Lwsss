@@ -127,7 +127,7 @@ async function sendQuestion(ctx, game, q, replyToId) {
 }
 
 async function checkGameTrigger(ctx) {
-  if (!['group', 'supergroup'].includes(ctx.chat?.type)) return false;
+  if (!['private', 'group', 'supergroup'].includes(ctx.chat?.type)) return false;
   const text = ctx.message?.text;
   if (!text) return false;
 
@@ -145,7 +145,7 @@ async function checkGameTrigger(ctx) {
 }
 
 async function checkGameSkip(ctx) {
-  if (!['group', 'supergroup'].includes(ctx.chat?.type)) return false;
+  if (!['private', 'group', 'supergroup'].includes(ctx.chat?.type)) return false;
   const text = ctx.message?.text?.trim();
   if (!/^وس$/i.test(text || '')) return false;
 
@@ -153,8 +153,10 @@ async function checkGameSkip(ctx) {
   if (!sess) return false;
 
   try {
-    const member = await ctx.telegram.getChatMember(ctx.chat.id, ctx.from.id);
-    if (!['administrator', 'creator'].includes(member?.status)) return false;
+    if (ctx.chat.type !== 'private') {
+      const member = await ctx.telegram.getChatMember(ctx.chat.id, ctx.from.id);
+      if (!['administrator', 'creator'].includes(member?.status)) return false;
+    }
   } catch { return false; }
 
   const gameId = sess.gameId;
@@ -171,7 +173,7 @@ async function checkGameSkip(ctx) {
 }
 
 async function checkGameAnswer(ctx) {
-  if (!['group', 'supergroup'].includes(ctx.chat?.type)) return false;
+  if (!['private', 'group', 'supergroup'].includes(ctx.chat?.type)) return false;
   const sess = _sessions.get(ctx.chat.id);
   if (!sess) return false;
   const text = ctx.message?.text;
@@ -214,7 +216,7 @@ async function checkGameAnswer(ctx) {
 }
 
 async function checkAnswerReveal(ctx) {
-  if (!['group', 'supergroup'].includes(ctx.chat?.type)) return false;
+  if (!['private', 'group', 'supergroup'].includes(ctx.chat?.type)) return false;
   const text = ctx.message?.text?.trim();
   if (!text || normAnswer(text) !== normAnswer('اجابة')) return false;
 
@@ -233,7 +235,7 @@ async function checkAnswerReveal(ctx) {
 }
 
 async function startGameById(ctx, gameId) {
-  if (!['group', 'supergroup'].includes(ctx.chat?.type)) return false;
+  if (!['private', 'group', 'supergroup'].includes(ctx.chat?.type)) return false;
   const game = await get('SELECT * FROM custom_games WHERE id=$1 AND is_active=1', [gameId]).catch(() => null);
   if (!game) return ctx.answerCbQuery('⚠️ اللعبة غير متاحة حالياً', { show_alert: true }).catch(() => {});
   game.has_answer = Number(game.has_answer) || 0;

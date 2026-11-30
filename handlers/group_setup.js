@@ -89,7 +89,7 @@ async function handleGroupSetupCallback(ctx, data) {
 async function handleGroupSetupText(ctx, state) {
   const { delState } = require('../utils/stateManager');
   if (state.type === 'gs_set_welcome') {
-    const text = ctx.message.text;
+    const text = require('../utils/rich_text').fromMessage(ctx.message, ctx.message.text);
     await run('UPDATE group_chats SET welcome_msg=$1 WHERE chat_id=$2', [text, state.chatId]).catch(() => {});
     await run('INSERT INTO group_welcome(chat_id,message,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(chat_id) DO UPDATE SET message=$2,updated_at=NOW()', [state.chatId, text]).catch(() => {});
     await delState(ctx.uid);

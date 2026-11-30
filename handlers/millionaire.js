@@ -266,6 +266,12 @@ async function startJoinPhase(ctx) {
 
   if (msg) game.joinMsgId = msg.message_id;
 
+  // 🎮 الخاص: لعب فردي — يُسجَّل اللاعب ويبدأ فوراً بلا مرحلة انضمام
+  if (ctx.chat?.type === 'private' && ctx.from) {
+    game.players.set(ctx.from.id, { id: ctx.from.id, name: ctx.from.first_name || 'لاعب', username: ctx.from.username || '', alive: true, prize: 0, level: 0, lifelines: { fifty: true, audience: true, call: true, skip: true }, answers: [], joinedAt: Date.now() });
+    return beginGame(ctx.telegram, chatId);
+  }
+
   game.joinTimer = setTimeout(async () => {
     await beginGame(ctx.telegram, chatId);
   }, JOIN_SECS * 1000);

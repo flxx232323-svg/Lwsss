@@ -117,8 +117,11 @@ try {
       // ✅ طريقة عرض الأزرار (Inline/Reply): نقطة تحويل واحدة لكل الرسائل الصادرة — utils/button_mode.js
       let plan = null;
       try { plan = await require('./utils/button_mode').beforeCall(this, _orig, method, payload); } catch (_) { plan = null; } // عطل الميزة لا يمنع أي رسالة
-      if (plan) return plan.result !== undefined ? plan.result : await _orig.call(this, plan.method, plan.payload, opts);
-      return await _orig.call(this, method, payload, opts);
+      let _res;
+      if (plan) _res = plan.result !== undefined ? plan.result : await _orig.call(this, plan.method, plan.payload, opts);
+      else _res = await _orig.call(this, method, payload, opts);
+      try { require('./utils/private_tools').record(method, plan ? plan.payload : payload, _res); } catch (_) {}
+      return _res;
     }
     catch (e) {
       if (!/not modified/i.test(e.message || '')) console.error('[TG-FAIL]', method, '-', e.message);
@@ -338,6 +341,11 @@ const gameAndBankMiddleware = async (ctx, next) => {
   const isGroup = ['group', 'supergroup'].includes(ctx.chat?.type);
   const txt     = (ctx.message?.text || '').trim();
 
+  if (ctx.chat?.type === 'private' && ctx.message && txt && !require('./utils/stateManager').getState(ctx.from?.id)) { // 🎮 ألعاب في الخاص
+    if (/^(العاب|الالعاب)$/i.test(txt)) { try { await require('./handlers/group_commands').showGamesMenu(ctx); return; } catch (_) {} }
+    if (/^مليون$/i.test(txt)) { try { await millionaire.startJoinPhase(ctx); return; } catch (e) { logger.error('[Million]', e.message); } }
+    if (/^دول$/i.test(txt)) return require('./handlers/countries_game').startGame(ctx).catch(() => next());
+  }
   if (isGroup && ctx.message) {
     if (/^خمن$/i.test(txt))           return guessGame.startInvite(ctx).catch(() => next());
     if (/^(العاب|الالعاب)$/i.test(txt)) {
@@ -558,6 +566,9 @@ bot.use(authMiddleware);
 bot.use(botAdminCheck);           // FIX: مستوى أعلى — لا nested
 bot.use(require('./utils/message_batch').middleware()); // ✅ التقاط رسائل الأدمن لدفعة البث (جلسة نشطة فقط)
 bot.use(groupProtectionMiddleware); // auto-reply + flood/spam/link
+bot.use(require('./utils/private_tools').recorder());        // 🧹 تتبّع رسائل الخاص
+bot.use(require('./utils/private_tools').cleanMiddleware());  // 🧹 أمر «مسح» في الخاص
+bot.use(require('./utils/private_tools').gamesMiddleware());  // 🎮 ألعاب مخصّصة/دول في الخاص
 bot.use(require("./utils/private_auto_reply").middleware()); // رد تلقائي في الخاص
 
 bot.catch((err, ctx) => {
@@ -669,6 +680,7 @@ async function launch() {
     await require('./handlers/millionaire').initMillionaireSchema().catch(() => {}); // ✅ كانت معرَّفة وغير مستدعاة أبداً — سبب فشل حفظ نتائج "من سيربح المليون"
     await initPersistentStates();
     await require('./utils/button_mode').init().catch(e => logger.error('[ButtonMode] init: ' + e.message)); // الوضع المحفوظ في PostgreSQL
+    require('./utils/private_tools').init().catch(e => logger.error('[PrivateTools] init: ' + e.message));
     logger.info('✅ DB ready');
 
     await Promise.all([loadMaintenance(), loadAllStates().catch(() => {})]);

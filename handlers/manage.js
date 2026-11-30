@@ -495,7 +495,7 @@ case '/cancel':clearState(uid);return ctx.reply('تم الإلغاء.',build([ba
         clearState(uid);
         if(text==='/cancel')return ctx.reply('❌ تم الإلغاء').catch(()=>{});
         const db_ = require('../database/db');
-        let finalText = state.mediaCaption || text || '';
+        let finalText = (state.mediaCaption || text) ? require('../utils/rich_text').fromMessage(ctx.message, state.mediaCaption || text || '') : '';
         if (!finalText) {
           finalText = await db_.getSetting('start_welcome_text').catch(() => '') || '';
         }
@@ -1335,10 +1335,11 @@ if(data.startsWith('mg_resolve_report_')){const rid=data.replace('mg_resolve_rep
   if(data==='mg_bot_settings'){
     if(!ctx.isOwner) return ctx.answerCbQuery('🚫 للمالك فقط',{show_alert:true}).catch(()=>{});
     const wt=await require('../database/db').getSetting('start_welcome_text').catch(()=>null);
-    const preview=wt?wt.substring(0,150):'_غير مفعّل_';
+    const _RT=require('../utils/rich_text');const _rich=_RT.isRich(wt);const preview=wt?(_rich?_RT.previewHtml(wt):wt.substring(0,150)):'_غير مفعّل_';
     const r2=[[btn('✏️ تعديل رسالة /start','mg_edit_welcome')]];
     if(wt)r2.push([btn('🗑 حذف رسالة /start','mg_del_welcome')]);
     r2.push(back('mg_menu'));
+    if(_rich)return eos(ctx,'⚙️ <b>إعدادات البوت</b>\n━━━━━━━━━━━━━━━\n📝 <b>رسالة /start:</b>\n'+preview,{parse_mode:'HTML',...build(r2)});
     return eos(ctx,'⚙️ *إعدادات البوت*'+String.fromCharCode(10)+'━━━━━━━━━━━━━━━'+String.fromCharCode(10)+'📝 *رسالة /start:*'+String.fromCharCode(10)+preview,{parse_mode:'Markdown',...build(r2)});}
 
   // 🔒 تعديل/حذف رسالة /start العامة (تؤثر على كل المستخدمين الجدد) — جزء من إعدادات البوت، Owner فقط.

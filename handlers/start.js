@@ -39,7 +39,7 @@ async function startHandler(ctx) {
     const _date = _now.toLocaleDateString('ar-DZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
     const _time = _now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const _spec = await require('../database/db').get('SELECT s.name FROM users u LEFT JOIN specialties s ON u.specialty_id=s.id WHERE u.id=$1', [uid]).then(r => r?.name || '').catch(() => '');
-    const _wt = (welcomeText || '')
+    const _wtLegacy = (welcomeText || '')
       .replace(/\{name\}/g,    ctx.from?.first_name || 'صديق')
       .replace(/\{mention\}/g, '[' + (ctx.from?.first_name || 'صديق') + '](tg://user?id=' + uid + ')')
       .replace(/\{id\}/g,      String(uid))
@@ -47,6 +47,10 @@ async function startHandler(ctx) {
       .replace(/\{spec\}/g,    _spec)
       .replace(/\{date\}/g,    _date)
       .replace(/\{time\}/g,    _time);
+    const _RT = require('../utils/rich_text');
+    const _rich = _RT.isRich(welcomeText);
+    const _nm = ctx.from?.first_name || 'صديق';
+    const _wt = _rich ? _RT.fillRich(welcomeText, { name: _nm, id: uid, username: ctx.from?.username ? '@' + ctx.from.username : _nm, spec: _spec, date: _date, time: _time }, { id: uid, name: _nm }) : _wtLegacy;
     const BOT_UN = process.env.BOT_USERNAME || '';
     const rows = [
       [btnRed('📚 تصفح المحتوى', 'browse')],
@@ -54,7 +58,7 @@ async function startHandler(ctx) {
       [{ text: '➕ أضف البوت لمجموعتك', url: 'https://t.me/' + BOT_UN + '?startgroup=true' }]
     ];
     const replyOpts = {
-      parse_mode: 'Markdown',
+      parse_mode: _rich ? 'HTML' : 'Markdown',
       reply_markup: { inline_keyboard: rows }
     };
     if (welcomeMediaId && welcomeMediaType === 'photo') {

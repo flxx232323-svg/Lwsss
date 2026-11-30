@@ -118,6 +118,9 @@ async function handleNewMember(bot, chatId, userId, firstName) {
           .replace(/{count}/g,   memberCount)
           .replace(/{group}/g,   groupTitle)
       : hardcodedMsg;
+    const _RT = require('../utils/rich_text'); const _rich = _RT.isRich(rawTemplate);
+    const _welcomeText = _rich ? _RT.fillRich(rawTemplate, { name, id: userId, spec: specName, date, time, count: memberCount, group: groupTitle }, { id: userId, name }) : customMsg;
+    const _wParse = _rich ? 'HTML' : 'Markdown';
 
     // أزرار الترحيب
     const welcomeKb = {
@@ -134,13 +137,13 @@ async function handleNewMember(bot, chatId, userId, firstName) {
       await bot.telegram.sendSticker(chatId, grp.welcome_photo).catch(() => {});
     } else if (grp?.welcome_photo) {
       sentMsg = await bot.telegram.sendPhoto(chatId, grp.welcome_photo, {
-        caption:      customMsg,
-        parse_mode:   'Markdown',
+        caption:      _welcomeText,
+        parse_mode:   _wParse,
         reply_markup: JSON.stringify(welcomeKb),
       }).catch(() => null);
     } else {
-      sentMsg = await bot.telegram.sendMessage(chatId, customMsg, {
-        parse_mode:               'Markdown',
+      sentMsg = await bot.telegram.sendMessage(chatId, _welcomeText, {
+        parse_mode:               _wParse,
         disable_web_page_preview: true,
         reply_markup: JSON.stringify(welcomeKb),
       }).catch(() => null);

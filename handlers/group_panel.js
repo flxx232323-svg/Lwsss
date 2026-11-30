@@ -558,11 +558,12 @@ async function handleText(ctx, text, state) {
   }
   if (state.type === 'gp_set_welcome') {
     // حفظ في الجدولين
-    await run('UPDATE group_chats SET welcome_msg=$1 WHERE chat_id=$2', [text, state.chatId]).catch(() => {});
+    const _wv = require('../utils/rich_text').fromMessage(ctx.message, text);
+    await run('UPDATE group_chats SET welcome_msg=$1 WHERE chat_id=$2', [_wv, state.chatId]).catch(() => {});
     await run(
       `INSERT INTO group_welcome(chat_id, message, updated_at) VALUES($1,$2,NOW())
        ON CONFLICT(chat_id) DO UPDATE SET message=$2, updated_at=NOW()`,
-      [state.chatId, text]
+      [state.chatId, _wv]
     ).catch(() => {});
     await require('../utils/stateManager').delState(ctx.uid);
     await ctx.reply('✅ تم حفظ رسالة الترحيب!\n\n📝 المتغيرات:\n`{name}` الاسم | `{id}` المعرف\n`{spec}` التخصص | `{date}` التاريخ\n`{count}` عدد الأعضاء | `{group}` اسم القروب', { parse_mode: 'Markdown' }).catch(() => {});
@@ -589,7 +590,7 @@ async function handleText(ctx, text, state) {
     await run(
       `INSERT INTO bot_defaults(key, value) VALUES('default_welcome_msg', $1)
        ON CONFLICT(key) DO UPDATE SET value=$1`,
-      [text]
+      [require('../utils/rich_text').fromMessage(ctx.message, text)]
     ).catch(() => {});
     await require('../utils/stateManager').delState(ctx.uid);
     await ctx.reply('✅ *تم حفظ الرسالة الافتراضية!*\n\nستُطبَّق على أي قروب جديد بدون رسالة مخصصة.', { parse_mode: 'Markdown' }).catch(() => {});
