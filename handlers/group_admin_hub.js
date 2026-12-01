@@ -140,6 +140,7 @@ async function showHub(ctx, chatId) {
     [B('🎭 الرتب والصلاحيات', 'gpx_roles_' + chatId), B('⚙️ حد التحذيرات', 'gah_wcfg_' + chatId)],
     [B('🧰 أدوات جماعية', 'gah_tools_' + chatId), B('✏️ بيانات القروب', 'gah_info_' + chatId)],
     [B('🩺 فحص البوت', 'gah_health_' + chatId), B('👥 الأعضاء', 'grp_main_' + chatId)],
+    [B('🧩 تحكم متقدم', 'gax_home_' + chatId)],
     [B('◀️ رجوع', 'gp_view_' + chatId)],
   ];
   return eos(ctx, t, { ...H, ...kbBuild(rows) });
@@ -555,4 +556,4 @@ async function handleText(ctx, txt, state) {
   return showUserCard(ctx, chatId, uid);
 }
 
-module.exports = { showHub, showUserCard, handleCallback, handleText, getMaxWarns, init };
+module.exports = { showHub, showUserCard, handleCallback, handleText, getMaxWarns, init, applyLock, releaseLock, cfgGet, cfgSet };

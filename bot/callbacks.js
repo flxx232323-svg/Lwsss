@@ -445,6 +445,7 @@ module.exports.registerCallbacks = function(bot, deps) {
     { p: 'nation_',     fn: (ctx, d) => require('../handlers/nations').handleCallback(ctx, d) },
     { p: 'gpx_',        fn: (ctx, d) => require('../handlers/group_pro_panel').handleCallback(ctx, d) },
     { p: 'gah_',        fn: (ctx, d) => require('../handlers/group_admin_hub').handleCallback(ctx, d) },
+    { p: 'gax_',        fn: (ctx, d) => require('../handlers/group_control').handleCallback(ctx, d) },
     { p: 'grp_sp_',     fn: hGrpSp },
     { p: 'grp_dl_',     fn: hGrpDl },
 
