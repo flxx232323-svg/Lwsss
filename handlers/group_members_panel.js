@@ -11,6 +11,7 @@ const groupAuth = require('../utils/group_auth');
 const isTgAdmin = (ctx, chatId) => groupAuth.isGroupAdmin(ctx, { chatId, bypass: groupAuth.BYPASS.STAFF });
 
 const PAGE = 8, MAX_WARNS = 3;
+const maxWarns = async (chatId) => { try { return await require('./group_admin_hub').getMaxWarns(chatId); } catch (_) { return MAX_WARNS; } };
 const uidOf = (ctx) => String(ctx.uid || ctx.from?.id || '');
 const lastQuery = new Map();   // uid -> نص البحث الأخير
 const lastList = new Map();    // uid -> {mode,page} لزر الرجوع
@@ -182,13 +183,13 @@ async function showMemberCard(ctx, chatId, tid) {
   const rank = row ? await get('SELECT COUNT(*)+1 AS c FROM group_members WHERE chat_id=$1 AND msg_count > $2', [chatId, row.msg_count || 0]).catch(() => null) : null;
   const tot = await get('SELECT COUNT(*) AS c FROM group_members WHERE chat_id=$1', [chatId]).catch(() => null);
   const name = tm?.user?.first_name || row?.first_name || 'مجهول', un = tm?.user?.username || row?.username, st = tm?.status;
-  const wc = num(w);
+  const wc = num(w), MW = await maxWarns(chatId);
   let t = `🪪 <b>بطاقة العضو</b>\n━━━━━━━━━━━━━━━━━━\n👤 <a href="tg://user?id=${tid}">${esc(name)}</a>\n`;
   if (un) t += `🔗 @${esc(un)}\n`;
   t += `🆔 <code>${tid}</code>\n🎖️ الحالة: ${STATUS[st] || '❓'}\n`;
   t += `💬 الرسائل: <b>${row?.msg_count || 0}</b>${rank ? ` · المركز <b>#${num(rank)}</b> من ${num(tot)}` : ''}\n`;
   t += `📅 انضم: ${fmtDate(row?.joined_at)}\n🕓 آخر نشاط: ${row?.last_active ? 'منذ ' + ago(row.last_active) : '—'}\n`;
-  t += `⚠️ التحذيرات: <b>${wc}/${MAX_WARNS}</b> ${bar(wc / MAX_WARNS, 3)}\n`;
+  t += `⚠️ التحذيرات: <b>${wc}/${MW}</b> ${bar(wc / MW, 3)}\n`;
   if (num(nt)) t += `📝 ملاحظات: <b>${num(nt)}</b>\n`;
   const A = (a) => `gm_act_${a}_${chatId}_${tid}`;
   const rows = [];
@@ -239,9 +240,10 @@ async function handleMemberAction(ctx, action, chatId, tid) {
   try {
     if (action === 'warn') {
       await run('INSERT INTO group_warns(chat_id,user_id,warned_by,reason,created_at) VALUES($1,$2,$3,$4,CURRENT_TIMESTAMP)', [chatId, tid, by, 'من مركز الأعضاء']);
+      const MW = await maxWarns(chatId);
       const c = num(await get('SELECT COUNT(*) AS c FROM group_warns WHERE chat_id=$1 AND user_id=$2', [chatId, tid]));
-      note = `⚠️ تحذير ${c}/${MAX_WARNS}`; log('warn', `تحذير (${c}/${MAX_WARNS})`);
-      if (c >= MAX_WARNS) {
+      note = `⚠️ تحذير ${c}/${MW}`; log('warn', `تحذير (${c}/${MW})`);
+      if (c >= MW) {
         await T.banChatMember(chatId, tid);
         await run('INSERT INTO group_bans(chat_id,user_id,banned_by,reason) VALUES($1,$2,$3,$4) ON CONFLICT(chat_id,user_id) DO UPDATE SET reason=$4, banned_by=$3', [chatId, tid, by, 'بلوغ حد التحذيرات']).catch(() => {});
         await run('DELETE FROM group_warns WHERE chat_id=$1 AND user_id=$2', [chatId, tid]).catch(() => {});

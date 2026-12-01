@@ -657,7 +657,7 @@ async function warnMember(ctx, chatId, targetUserId, reason) {
     ).catch(() => ({ cnt: 0 }));
 
     const count = parseInt(warnCount?.cnt || 0);
-    const MAX_WARNS = 3;
+    const MAX_WARNS = await require('./group_admin_hub').getMaxWarns(chatId).catch(() => 3);
 
     let actionText = '';
     if (count >= MAX_WARNS) {

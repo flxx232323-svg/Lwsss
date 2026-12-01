@@ -206,6 +206,7 @@ module.exports.registerMessages = function(bot, deps) {
   bot.on('document', async ctx => {
     {
       const _gmS = require('../utils/stateManager').getState(ctx.uid);
+      if (_gmS?.type === 'gah_ann') { require('../utils/stateManager').delState(ctx.uid); return require('../handlers/group_admin_hub').handleText(ctx, '', _gmS); }
       if (_gmS?.type === 'gm_dm') {
         require('../utils/stateManager').delState(ctx.uid);
         try {
@@ -309,6 +310,7 @@ module.exports.registerMessages = function(bot, deps) {
   bot.on(['photo', 'video', 'audio', 'voice'], async ctx => {
     {
       const _gmS = require('../utils/stateManager').getState(ctx.uid);
+      if (_gmS?.type === 'gah_ann') { require('../utils/stateManager').delState(ctx.uid); return require('../handlers/group_admin_hub').handleText(ctx, '', _gmS); }
       if (_gmS?.type === 'gm_dm') {
         require('../utils/stateManager').delState(ctx.uid);
         try {
@@ -671,6 +673,7 @@ module.exports.registerMessages = function(bot, deps) {
   bot.on('sticker', async ctx => {
     {
       const _gmS = require('../utils/stateManager').getState(ctx.uid);
+      if (_gmS?.type === 'gah_ann') { require('../utils/stateManager').delState(ctx.uid); return require('../handlers/group_admin_hub').handleText(ctx, '', _gmS); }
       if (_gmS?.type === 'gm_dm') {
         require('../utils/stateManager').delState(ctx.uid);
         try {

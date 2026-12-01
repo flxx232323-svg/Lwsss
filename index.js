@@ -680,6 +680,7 @@ async function launch() {
     await require('./handlers/millionaire').initMillionaireSchema().catch(() => {}); // ✅ كانت معرَّفة وغير مستدعاة أبداً — سبب فشل حفظ نتائج "من سيربح المليون"
     await initPersistentStates();
     await require('./utils/button_mode').init().catch(e => logger.error('[ButtonMode] init: ' + e.message)); // الوضع المحفوظ في PostgreSQL
+    try { require('./handlers/group_admin_hub').init(bot); } catch (e) { logger.error('[GAH] init: ' + e.message); }
     require('./utils/private_tools').init().catch(e => logger.error('[PrivateTools] init: ' + e.message));
     logger.info('✅ DB ready');
 
