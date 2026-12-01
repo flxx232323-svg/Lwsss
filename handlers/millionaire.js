@@ -115,10 +115,11 @@ async function ensureDifficultyBalance() {
     const map = { easy: 0, medium: 0, hard: 0 };
     for (const r of counts) if (map[r.difficulty] !== undefined) map[r.difficulty] = r.c;
 
-    // إن كان كل مستوى يملك سؤالاً واحداً على الأقل لكل ~3 أسئلة كحد أدنى، الوضع مقبول
-    const minNeeded = Math.max(1, Math.floor(total / 6));
-    const balanced = map.easy >= minNeeded && map.medium >= minNeeded && map.hard >= minNeeded;
-    if (balanced) return;
+    // لا نُعيد كتابة صعوبات صُنِّفت يدوياً: التوزيع التلقائي (بترتيب id) لا يُطبَّق إلا على أسئلة «غير مصنَّفة» فعلاً،
+    // أي أن 90% فأكثر منها في مستوى واحد، أو أن 10% فأكثر بصعوبة غير معروفة. غير ذلك تكفي أولوية المستوى المجاور في getRandomQuestion.
+    const biggest = Math.max(map.easy, map.medium, map.hard);
+    const unclassified = biggest / total >= 0.9 || (map.easy + map.medium + map.hard) / total < 0.9;
+    if (!unclassified) return;
 
     require('../utils/logger').warn(
       `[Millionaire] توزيع صعوبة غير متوازن (سهل:${map.easy} متوسط:${map.medium} صعب:${map.hard}) — جارٍ إعادة التوزيع تلقائياً...`
@@ -141,21 +142,22 @@ const DIFF_NEIGHBOR = { easy: 'medium', medium: 'hard', hard: 'medium' };
 
 async function getRandomQuestion(usedIds, diff) {
   const ex = usedIds.length ? `AND id NOT IN (${usedIds.join(',')})` : '';
+  // الأقل استخداماً أولاً (used_count) ثم عشوائي: لا تتكرر الأسئلة نفسها بين الألعاب المتتالية
   // جرب نفس الصعوبة أولاً
   let q = await get(
-    `SELECT * FROM million_questions WHERE is_active=1 AND difficulty=$1 ${ex} ORDER BY random() LIMIT 1`,
+    `SELECT * FROM million_questions WHERE is_active=1 AND difficulty=$1 ${ex} ORDER BY used_count ASC, random() LIMIT 1`,
     [diff]
   ).catch(()=>null);
   // fallback: المستوى المجاور (أقرب بصعوبة) قبل العشوائية الكاملة
   if (!q && DIFF_NEIGHBOR[diff]) {
     q = await get(
-      `SELECT * FROM million_questions WHERE is_active=1 AND difficulty=$1 ${ex} ORDER BY random() LIMIT 1`,
+      `SELECT * FROM million_questions WHERE is_active=1 AND difficulty=$1 ${ex} ORDER BY used_count ASC, random() LIMIT 1`,
       [DIFF_NEIGHBOR[diff]]
     ).catch(()=>null);
   }
   // fallback: أي سؤال متاح
   if (!q) q = await get(
-    `SELECT * FROM million_questions WHERE is_active=1 ${ex} ORDER BY random() LIMIT 1`, []
+    `SELECT * FROM million_questions WHERE is_active=1 ${ex} ORDER BY used_count ASC, random() LIMIT 1`, []
   ).catch(()=>null);
   // fallback: كل الأسئلة استُخدمت — reset
   if (!q) {
@@ -456,11 +458,7 @@ async function resolveQuestion(telegram, chatId, timeout) {
     else                  { results.wrong.push(p);   p.alive = false; }
   }
 
-  if (isSafe) {
-    for (const p of game.players.values()) {
-      if (!p.alive && p.prize === 0) p.prize = prize;
-    }
-  }
+  // (أُزيلت حلقة كانت تمنح مبلغ نقطة الأمان لكل من خرج بلا أي ربح — حتى من فشل في السؤال الأول — فتُدفَع له عملات مجاناً)
 
   const correctOpt  = q['option_'+correct] || '؟';
   const correctList = results.correct.map(p=>'✅ '+p.name).join('  ');
@@ -653,4 +651,5 @@ function register(bot) {
   bot.command(['mtop'], ctx => showRanking(ctx));
 }
 
-module.exports = { stopGame, register, initMillionaireSchema, startJoinPhase, handleCallback };
+module.exports = { stopGame, register, initMillionaireSchema, startJoinPhase, handleCallback,
+  _test: { getRandomQuestion, resolveQuestion, ensureDifficultyBalance, newGame, getGame, setGame } };   // للاختبارات فقط

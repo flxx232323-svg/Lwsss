@@ -161,6 +161,8 @@ async function showMillionQuestions(ctx, page) {
 // ══════════════════════════════════════════
 async function handleCallback(ctx, data) {
   if (data === 'mb_panel')         return showGamesPanel(ctx);
+  // متصفّح أسئلة المليون (utils/million_admin.js): mq_v_/mq_o_/mq_sd_/mq_sc_/mq_search_ — أدمن/مالك فقط داخل الوحدة
+  if (/^mq_(v|o|sd|sc|search)_/.test(data) && await require('../utils/million_admin').handleCallback(ctx, data)) return;
   if (data === 'gp_slot_panel')   return showSlotPanel(ctx);
   if (data === 'gp_shop_panel')   return showShopPanel(ctx);
   if (data === 'gp_slot_top') {
@@ -185,7 +187,7 @@ async function handleCallback(ctx, data) {
   if (data === 'gp_guess_panel') return showGuessPanel(ctx);
   if (data === 'gp_tod_panel') return showTodPanel(ctx);
   if (data.startsWith('gp_tod_inc_') || data.startsWith('gp_tod_dec_')) return handleTodAdjust(ctx, data);
-  if (data.startsWith('gp_million_list_')) return showMillionQuestions(ctx, data.replace('gp_million_list_', ''));
+  if (data.startsWith('gp_million_list_')) return require('../utils/million_admin').showList(ctx, { origin: 'g', diff: 'all', page: Number(data.replace('gp_million_list_', '')) || 0, reset: true });
 
   if (data === 'gp_million_add') {
     const { setState } = require('../utils/stateManager');
@@ -264,10 +266,17 @@ async function handleCallback(ctx, data) {
       return ctx.answerCbQuery('⚠️ انتهت الجلسة، أعد الإضافة', { show_alert: true }).catch(() => {});
     }
     const { q } = st;
-    await run(
-      'INSERT INTO million_questions(text,option_a,option_b,option_c,option_d,correct,difficulty,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,1)',
-      [q.question, q.optA, q.optB, q.optC, q.optD, q.correctLetter, 1]
-    ).catch(() => {});
+    // الصعوبة المختارة تُحفَظ كما هي (easy/medium/hard)؛ كانت تُخزَّن 1 فتتحول إلى «متوسط». وفشل الحفظ يُبلَّغ ولا يُدّعى النجاح.
+    const _diff = ['easy', 'medium', 'hard'].includes(q.difficulty) ? q.difficulty : 'medium';
+    try {
+      await run(
+        'INSERT INTO million_questions(text,option_a,option_b,option_c,option_d,correct,difficulty,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,1)',
+        [q.question, q.optA, q.optB, q.optC, q.optD, q.correctLetter, _diff]
+      );
+    } catch (e) {
+      require('../utils/logger').error('[mq_confirm_save] ' + e.message);
+      return ctx.answerCbQuery('❌ تعذّر حفظ السؤال: ' + String(e.message).slice(0, 120), { show_alert: true }).catch(() => {});
+    }
     await delState(uid2);
     const cnt = await get('SELECT COUNT(*) AS c FROM million_questions WHERE is_active=1').catch(() => ({ c: 0 }));
     ctx.answerCbQuery('✅ تم الحفظ!').catch(() => {});
@@ -298,6 +307,9 @@ async function handleText(ctx, _passedState) {
     state = await (_sm.getStateAsync ? _sm.getStateAsync(uid) : Promise.resolve(_sm.getState(uid))).catch(() => null);
   }
   if (!state) return false;
+
+  // بحث أسئلة المليون (utils/million_admin.js): الكلمة بعد زر «🔎 بحث»
+  if (state.type === 'mq_step_search') return require('../utils/million_admin').handleSearchText(ctx, ctx.message?.text, state);
 
   // ── STEP BY STEP ──
   const { setState: _ss } = require('../utils/stateManager');
