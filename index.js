@@ -565,6 +565,7 @@ bot.use(gameAndBankMiddleware);   // الألعاب والبنك قبل auth
 bot.use(authMiddleware);
 bot.use(botAdminCheck);           // FIX: مستوى أعلى — لا nested
 bot.use(require('./utils/message_batch').middleware()); // ✅ التقاط رسائل الأدمن لدفعة البث (جلسة نشطة فقط)
+bot.use(require('./handlers/group_pro_center').middleware());  // 🏛 عدّادات النشاط + مكافحة الاقتحام
 bot.use(require('./handlers/group_control').middleware());   // 🧩 تحكم القروب: وضع بطيء/حجر/حمايات
 bot.use(groupProtectionMiddleware); // auto-reply + flood/spam/link
 bot.use(require('./utils/private_tools').recorder());        // 🧹 تتبّع رسائل الخاص
@@ -683,6 +684,7 @@ async function launch() {
     await require('./utils/button_mode').init().catch(e => logger.error('[ButtonMode] init: ' + e.message)); // الوضع المحفوظ في PostgreSQL
     try { require('./handlers/group_admin_hub').init(bot); } catch (e) { logger.error('[GAH] init: ' + e.message); }
     try { require('./handlers/group_control').init(bot); } catch (e) { logger.error('[GAX] init: ' + e.message); }
+    try { require('./handlers/group_pro_center').init(bot); } catch (e) { logger.error('[GPC] init: ' + e.message); }
     require('./utils/private_tools').init().catch(e => logger.error('[PrivateTools] init: ' + e.message));
     logger.info('✅ DB ready');
 

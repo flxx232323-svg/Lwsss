@@ -108,6 +108,7 @@ const RIGHTS = [['can_delete_messages', '🗑 حذف الرسائل'], ['can_res
 
 // ───────────── الشاشة الرئيسية ─────────────
 async function showHub(ctx, chatId) {
+  try { const pc = require('./group_pro_center'); if (pc.showMain) return await pc.showMain(ctx, chatId); } catch (e) { logger.error('[GAH] showMain: ' + e.message); }
   const T = ctx.telegram;
   const [rl, bans, warns, g, cfg, acts, admins, br, mw] = await Promise.all([
     db.listRoles(chatId).catch(() => []),
