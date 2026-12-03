@@ -85,6 +85,7 @@ async function xpGain(ctx, cfg) {
   const add = cfg.xp_per + Math.floor(Math.random() * (cfg.xp_per / 2 + 1));
   const name = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || String(u.id);
   const r = await get('INSERT INTO gsx_xp(chat_id,user_id,xp,msgs,name) VALUES($1,$2,$3,1,$4) ON CONFLICT(chat_id,user_id) DO UPDATE SET xp=gsx_xp.xp+$3, msgs=gsx_xp.msgs+1, name=$4 RETURNING xp', [ctx.chat.id, u.id, add, name]).catch(() => null);
+  if (r) { try { require('./group_super2').onXp(ctx, u, add, name, Number(r.xp)); } catch (_) {} }
   if (!r || !cfg.xp_announce) return;
   const nx = Number(r.xp), l1 = lvlOf(nx);
   if (l1 > lvlOf(nx - add)) {
@@ -248,7 +249,7 @@ async function showHome(ctx, chatId) {
     + `🎁 سحوبات جارية: <b>${num(gw)}</b>\n`
     + `🔎 مراقبة الكلمات: ${onoff(c.watch_on)} (${num(wd)} كلمة)\n`
     + `🧼 حذف تلقائي: أعضاء ${c.autodel_user ? '✅ ' + c.autodel_user + ' د' : '⬜'} · بوت ${c.autodel_bot ? '✅ ' + c.autodel_bot + ' ث' : '⬜'}\n\nاختر ميزة:`;
-  return eos(ctx, t, { ...H, ...kbBuild([[B('🏆 المستويات والـXP', 'gsx_xp_' + chatId), B('🎁 السحوبات', 'gsx_gw_' + chatId)], [B('🔎 مراقبة الكلمات', 'gsx_watch_' + chatId), B('🧼 الحذف التلقائي', 'gsx_ad_' + chatId)], nav(chatId, 'gpc_home_' + chatId)]) });
+  return eos(ctx, t, { ...H, ...kbBuild([[B('🏆 المستويات والـXP', 'gsx_xp_' + chatId), B('🎁 السحوبات', 'gsx_gw_' + chatId)], [B('🔎 مراقبة الكلمات', 'gsx_watch_' + chatId), B('🧼 الحذف التلقائي', 'gsx_ad_' + chatId)], [B('⚡ مزايا المستوى التالي', 'gsy_home_' + chatId)], nav(chatId, 'gpc_home_' + chatId)]) });
 }
 async function showXp(ctx, chatId) {
   const c = await getCfg(chatId, true), opt = (list, cur, key, fmt) => list.map(v => B((v === cur ? '✅ ' : '') + fmt(v), `gsx_${key}_${v}_${chatId}`));

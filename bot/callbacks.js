@@ -448,6 +448,7 @@ module.exports.registerCallbacks = function(bot, deps) {
     { p: 'gax_',        fn: (ctx, d) => require('../handlers/group_control').handleCallback(ctx, d) },
     { p: 'gpc_',        fn: (ctx, d) => require('../handlers/group_pro_center').handleCallback(ctx, d) },
     { p: 'gsx_',        fn: (ctx, d) => require('../handlers/group_super').handleCallback(ctx, d) },
+    { p: 'gsy_',        fn: (ctx, d) => require('../handlers/group_super2').handleCallback(ctx, d) },
     { p: 'grp_sp_',     fn: hGrpSp },
     { p: 'grp_dl_',     fn: hGrpDl },
 
@@ -1467,7 +1468,7 @@ module.exports.registerCallbacks = function(bot, deps) {
           || data.startsWith('unmute_all_') || data.startsWith('tag_all_')
           || data.startsWith('close_list_') || data.startsWith('close_stats_')
           || data.startsWith('grp_stats_') || data === 'rules_ok'
-          || data.startsWith('ml_') || data.startsWith('gp_') || data.startsWith('gpx_') || data.startsWith('gah_') || data.startsWith('gsx_gj_')
+          || data.startsWith('ml_') || data.startsWith('gp_') || data.startsWith('gpx_') || data.startsWith('gah_') || data.startsWith('gsx_gj_') || data.startsWith('gsy_dr_')
           || data.startsWith('grp_register_') || data.startsWith('grp_reg_btn_')
           || data === 'mb_panel' || data.startsWith('gp_million') || data.startsWith('gp_guess')
           || data.startsWith('mlr_') || data.startsWith('mar_')
