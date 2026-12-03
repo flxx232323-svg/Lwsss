@@ -183,6 +183,7 @@ async function showMain(ctx, chatId) {
     [B('👥 الأعضاء والعقوبات', 'gpc_m_mem_' + chatId), B('🛡 الحماية والضبط', 'gpc_m_prot_' + chatId)],
     [B('📣 التواصل', 'gpc_m_comm_' + chatId), B('📊 التقارير والسجلات', 'gpc_m_rep_' + chatId)],
     [B('⚙️ الإعدادات', 'gpc_m_set_' + chatId), B('🩺 فحص البوت', 'gah_health_' + chatId)],
+    [B('🚀 مزايا خارقة', 'gsx_home_' + chatId)],
     [B('◀️ رجوع', 'gp_view_' + chatId)]]) });
 }
 const MENUS = {

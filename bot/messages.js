@@ -576,6 +576,10 @@ module.exports.registerMessages = function(bot, deps) {
         const handled = await require('../handlers/group_admin_hub').handleText(ctx, txt, s).catch(() => false);
         if (handled !== false) return;
       }
+      if ((s?.type || '').startsWith('gsx_')) {
+        const handled = await require('../handlers/group_super').handleText(ctx, txt, s).catch(() => false);
+        if (handled !== false) return;
+      }
       if ((s?.type || '').startsWith('gpc_')) {
         const handled = await require('../handlers/group_pro_center').handleText(ctx, txt, s).catch(() => false);
         if (handled !== false) return;
