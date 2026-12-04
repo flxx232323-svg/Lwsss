@@ -9,6 +9,8 @@
 const { run, all, get } = require('../database/db');
 const logger = require('../utils/logger');
 const runSilent = (q, p) => run(q, p).catch(() => {});
+// 🎯 تذكرة مليون (المتجر): تنقذ من إجابة خاطئة واحدة وتُستهلك؛ أي عطل في المتجر = لا تذكرة (لا يكسر اللعبة)
+const useTicket = async uid => { try { return await require('../utils/shop').consume(uid, 'million_ticket'); } catch (_) { return false; } };
 
 /* ══════════════ CONSTANTS ══════════════ */
 const PRIZES = [100,200,300,500,1000,2000,4000,8000,16000,32000,64000,125000,250000,500000,1000000];
@@ -449,12 +451,13 @@ async function resolveQuestion(telegram, chatId, timeout) {
   const prize   = PRIZES[game.currentLevel];
   const isSafe  = SAFE_ZONES.includes(game.currentLevel);
 
-  const results = { correct: [], wrong: [], noAnswer: [] };
+  const results = { correct: [], wrong: [], noAnswer: [], saved: [] };
   for (const p of game.players.values()) {
     if (!p.alive) continue;
     const ans = game.roundAnswers.get(p.id);
     if (!ans)             { results.noAnswer.push(p); p.alive = false; }
     else if (ans===correct) { results.correct.push(p); p.prize = prize; p.level = game.currentLevel+1; }
+    else if (await useTicket(p.id)) { results.saved.push(p); }   // نجا بتذكرة: يبقى في اللعبة بلا تقدّم في الجائزة
     else                  { results.wrong.push(p);   p.alive = false; }
   }
 
@@ -464,6 +467,7 @@ async function resolveQuestion(telegram, chatId, timeout) {
   const correctList = results.correct.map(p=>'✅ '+p.name).join('  ');
   const wrongList   = results.wrong.map(p=>'❌ '+p.name).join('  ');
   const noAnsList   = results.noAnswer.map(p=>'⏰ '+p.name).join('  ');
+  const savedList   = results.saved.map(p=>'🎯 '+p.name).join('  ');
   const aliveAfter  = [...game.players.values()].filter(p=>p.alive);
 
   let txt = (timeout ? '\u23f0 \u0627\u0646\u062a\u0647\u0649 \u0627\u0644\u0648\u0642\u062a!\n\n' : '') +
@@ -471,6 +475,7 @@ async function resolveQuestion(telegram, chatId, timeout) {
   if (correctList) txt += '\ud83c\udf89 *\u0623\u0635\u0627\u0628\u0648\u0627:*\n' + correctList + '\n\n';
   if (wrongList)   txt += '\ud83d\udca5 *\u0623\u062e\u0637\u0623\u0648\u0627:*\n' + wrongList + '\n\n';
   if (noAnsList)   txt += '\u23f0 *\u0644\u0645 \u064a\u062c\u064a\u0628\u0648\u0627:*\n' + noAnsList + '\n\n';
+  if (savedList)   txt += '🎯 *أنقذتهم التذكرة:*\n' + savedList + '\n\n';
   if (aliveAfter.length > 0) txt += '\ud83d\udc65 *\u0627\u0644\u0628\u0627\u0642\u0648\u0646: ' + aliveAfter.length + '*\n';
   if (isSafe) txt += '\n\ud83d\udee1\ufe0f *\u0646\u0642\u0637\u0629 \u0623\u0645\u0627\u0646 \u0645\u062d\u0642\u0642\u0629!*';
 

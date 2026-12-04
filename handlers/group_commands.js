@@ -660,33 +660,10 @@ function setupGroupCommands(bot) {
   // 🏪 /market — متجر البوت
   // ══════════════════════════════════════════
   bot.command(["market", "متجر", "shop"], async ctx => {
-    if (!isGroup(ctx)) return;
-    delCmd(ctx);
-    const { get: dbGet } = require("../database/db");
-    const uid = ctx.from.id;
-    const acc = await dbGet("SELECT balance FROM pro_bank_accounts WHERE user_id=$1", [uid]).catch(() => null);
-    const bal = acc ? parseFloat(acc.balance).toFixed(0) : 0;
-
-    const items = [
-      { id: 1, name: "🛡️ درع الحماية",    desc: "حمايتك من السبام يوم كامل", price: 500,   emoji: "🛡️" },
-      { id: 2, name: "⭐ نجمة VIP",        desc: "لقب VIP في القروب أسبوع",   price: 1000,  emoji: "⭐" },
-      { id: 3, name: "🎯 تذكرة مليون",     desc: "دخول مجاني للعبة المليون",  price: 300,   emoji: "🎯" },
-      { id: 4, name: "🎰 رمز سلوت ×2",     desc: "ضاعف أرباح السلوت مرة",     price: 200,   emoji: "🎰" },
-      { id: 5, name: "📦 صندوق مفاجأة",    desc: "ربح عشوائي 100-2000 DA",   price: 150,   emoji: "📦" },
-    ];
-
-    let txt = "🏪 *متجر البوت*\n";
-    txt += "━━━━━━━━━━━━━━━━━━\n";
-    txt += "👛 رصيدك: *" + bal + " دج*\n\n";
-    for (const item of items) {
-      txt += item.emoji + " *" + item.name + "* — " + item.price + " دج\n";
-      txt += "   _" + item.desc + "_\n\n";
-    }
-
-    const kb = items.map(item => [{ text: item.emoji + " " + item.name + " (" + item.price + " دج)", callback_data: "shop_buy_" + item.id + "_" + uid }]);
-    kb.push([{ text: "❌ إغلاق", callback_data: "shop_close" }]);
-
-    ctx.reply(txt, { parse_mode: "Markdown", reply_markup: { inline_keyboard: kb } }).catch(() => {});
+    if (!isGroup(ctx) && ctx.chat?.type !== "private") return;
+    if (isGroup(ctx)) delCmd(ctx);
+    // المتجر الاحترافي (utils/shop_ui.js): كتالوج من القاعدة + شراء ذري + حقيبة/سجل + عرض يومي — في القروب أو الخاص
+    return require("../utils/shop_ui").showStore(ctx).catch(() => {});
   });
 
 

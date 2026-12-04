@@ -401,6 +401,12 @@ module.exports.registerMessages = function(bot, deps) {
       if (!s) return;
       const txt = ctx.message.text.trim();
 
+      // ── المتجر (إدارة المنتجات): خطوات النص (utils/shop_ui.js) ──
+      if (s?.type?.startsWith('shop_step')) {
+        const handled = await require('../utils/shop_ui').handleText(ctx, s).catch(() => false);
+        if (handled) return;
+      }
+
       // ── إضافة سؤال مليون — أولوية عالية ──
       if (s?.type?.startsWith('mq_step')) {
         const gp = require('../handlers/games_panel');

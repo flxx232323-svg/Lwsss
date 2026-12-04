@@ -430,34 +430,8 @@ async function showSlotPanel(ctx) {
 // لوحة إدارة المتجر
 // ══════════════════════════════════════════
 async function showShopPanel(ctx) {
-  const { all: dbAll } = require('../database/db');
-  const purchases = await dbAll(
-    "SELECT COUNT(*) as cnt FROM pro_bank_transactions WHERE type IN ('shop_purchase','shop_box')"
-  ).catch(() => []);
-  const total = purchases[0]?.cnt || 0;
-
-  const items = [
-    { id:1, name:'🛡️ درع الحماية',  price:500  },
-    { id:2, name:'⭐ نجمة VIP',      price:1000 },
-    { id:3, name:'🎯 تذكرة مليون',   price:300  },
-    { id:4, name:'🎰 رمز سلوت ×2',   price:200  },
-    { id:5, name:'📦 صندوق مفاجأة',  price:150  },
-  ];
-
-  let text = '🏪 *إدارة المتجر*\n━━━━━━━━━━━━━━━━━━━━\n\n';
-  text += '📊 إجمالي المشتريات: *' + total + '*\n\n';
-  text += '🛒 *المنتجات الحالية:*\n';
-  for (const item of items) {
-    text += item.name + ' — ' + item.price + ' دج\n';
-  }
-
-  const rows = [
-    [kbBtn('➕ إضافة منتج',      'gp_shop_add')],
-    [kbBtn('✏️ تعديل سعر',       'gp_shop_edit')],
-    [kbBtn('📊 إحصائيات المبيعات','gp_shop_stats')],
-    [kbBtn('◀️ رجوع', 'mb_panel')],
-  ];
-  return eos(ctx, text, { parse_mode: 'Markdown', ...kbBuild(rows) });
+  // إدارة المتجر الاحترافية (utils/shop_ui.js): منتجات/مخزون/خصم/تقارير — بدل اللوحة القديمة ذات الأزرار بلا معالج
+  return require('../utils/shop_ui').showAdmin(ctx);
 }
 
 module.exports = { showGamesPanel, showMillionPanel, showGuessPanel, showTodPanel, handleCallback, handleText };

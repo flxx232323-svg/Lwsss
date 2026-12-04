@@ -4,6 +4,9 @@ const { cacheGet, cacheSet } = require('../utils/cache');
 const logger = require('../utils/logger');
 const bankPro = require('./bank_pro');
 const { fmt } = bankPro;
+// المتجر (utils/shop.js): تأثيرات المنتجات — أي عطل فيه لا يكسر البنك (يُعامَل كأنها غير مملوكة)
+const shopHas = async (uid, e) => { try { return await require('../utils/shop').hasEffect(uid, e); } catch (_) { return false; } };
+const shopConsume = async (uid, e) => { try { return await require('../utils/shop').consume(uid, e); } catch (_) { return false; } };
 
 async function getAcc(uid) { return await get('SELECT * FROM pro_bank_accounts WHERE user_id=$1',[uid]); }
 async function ensureAcc(ctx) {
@@ -24,11 +27,12 @@ async function handleDaily(ctx) {
   if(lr?.created_at){ const t=new Date(lr.created_at).getTime(),rem=86400000-(Date.now()-t); if(rem>0){ cacheSet(ck,t,rem); const h=Math.floor(rem/3600000),m=Math.floor((rem%3600000)/60000); return ctx.reply('⏳ *انتظر '+h+'س '+m+'د*\n💰 رصيدك: *'+fmt(acc.balance)+'*', { reply_to_message_id: ctx.message?.message_id, parse_mode:'Markdown'}).catch(()=>{}); } }
   const xr=await get('SELECT xp FROM user_xp WHERE user_id=$1',[uid]).catch(()=>null);
   const bonus=Math.floor((xr?.xp||0)/100)*50;
-  const reward=Math.min(500+bonus,5000);
+  let reward=Math.min(500+bonus,5000);
+  const vip=await shopHas(uid,'vip'); if(vip) reward=Math.floor(reward*1.25);   // ⭐ نجمة VIP: +25% على المكافأة اليومية
   await run('UPDATE pro_bank_accounts SET balance=balance+$1 WHERE user_id=$2',[reward,uid]);
   await logTx(0, uid, reward, 'daily', 'مكافأة يومية');
   cacheSet(ck,Date.now(),86400000);
-  return ctx.reply('🎁 *مكافأتك اليومية!*\n━━━━━━━━━━━━━━━\n\n💰 المكافأة: *+'+fmt(reward)+'*'+(bonus>0?' _(مكافأة مستوى)_':'')+'\n🏦 الرصيد: *'+fmt((acc.balance||0)+reward)+'*\n\n ⏰ عود غداً!', { reply_to_message_id: ctx.message?.message_id, parse_mode:'Markdown'}).catch(()=>{});
+  return ctx.reply('🎁 *مكافأتك اليومية!*\n━━━━━━━━━━━━━━━\n\n💰 المكافأة: *+'+fmt(reward)+'*'+(bonus>0?' _(مكافأة مستوى)_':'')+(vip?' _(⭐ VIP +25%)_':'')+'\n🏦 الرصيد: *'+fmt((acc.balance||0)+reward)+'*\n\n ⏰ عود غداً!', { reply_to_message_id: ctx.message?.message_id, parse_mode:'Markdown'}).catch(()=>{});
 }
 
 async function handleFlip(ctx) {
@@ -43,12 +47,13 @@ async function handleFlip(ctx) {
   const wm=await ctx.reply('🪙 تقلب العملة...',{reply_to_message_id:ctx.message?.message_id}).catch(()=>null);
   await new Promise(r=>setTimeout(r,1500));
   const win=Math.random()<0.5;
-  const change=win?bet:-bet;
+  let x2=0; if(win && await shopConsume(uid,'flip_x2')) x2=Math.min(bet,300);   // 🎰 رمز الحظ ×2: يُضاعف الربح (حتى +300) ويُستهلك عند الفوز فقط
+  const change=win?bet+x2:-bet;
   await run('UPDATE pro_bank_accounts SET balance=balance+$1 WHERE user_id=$2',[change,uid]);
-  await logTx(win?0:uid, win?uid:0, bet, 'flip', win?'ربح قلب عملة':'خسارة قلب عملة');
+  await logTx(win?0:uid, win?uid:0, Math.abs(change), 'flip', win?'ربح قلب عملة':'خسارة قلب عملة');
   if(win){ try{ const {awardPoints}=require('../database/points'); await awardPoints(uid,'rating').catch(()=>{}); }catch(_){} }
   const newBal=(acc.balance||0)+change;
-  const txt=win?'🦅 *صقر — فزت!*\n\n💰 ربحت: *+'+fmt(bet)+'*\n🏦 رصيدك: *'+fmt(newBal)+'*':'🪙 *كتابة — خسرت!*\n\n💸 خسرت: *-'+fmt(bet)+'*\n🏦 رصيدك: *'+fmt(newBal)+'*\n_حظاً أوفر!_';
+  const txt=win?'🦅 *صقر — فزت!*\n\n💰 ربحت: *+'+fmt(bet+x2)+'*'+(x2?' _(🎰 رمز الحظ ×2)_':'')+'\n🏦 رصيدك: *'+fmt(newBal)+'*':'🪙 *كتابة — خسرت!*\n\n💸 خسرت: *-'+fmt(bet)+'*\n🏦 رصيدك: *'+fmt(newBal)+'*\n_حظاً أوفر!_';
   if(wm) ctx.telegram.editMessageText(ctx.chat.id,wm.message_id,null,txt,{parse_mode:'Markdown'}).catch(()=>ctx.reply(txt, { reply_to_message_id: ctx.message?.message_id, parse_mode:'Markdown'}).catch(()=>{}));
   else ctx.reply(txt, { reply_to_message_id: ctx.message?.message_id, parse_mode:'Markdown'}).catch(()=>{});
 }
@@ -62,6 +67,7 @@ async function handleRob(ctx) {
   const [ra,va]=await Promise.all([ensureAcc(ctx),getAcc(target.id)]);
   if(!va||va.balance<200) return ctx.reply('😔 الضحية مفلسة — ما في شيء يُسرق!',{reply_to_message_id:ctx.message?.message_id}).catch(()=>{});
   cacheSet(rk,1,300000);
+  if (await shopHas(target.id,'shield')) return ctx.reply('🛡️ *السرقة فشلت!*\n\nالضحية محمية بدرع الحماية.', { reply_to_message_id: ctx.message?.message_id, parse_mode:'Markdown'}).catch(()=>{});   // 🛡️ درع الحماية (المتجر)
   const ok2=Math.random()<0.4;
   if(ok2){
     const s=Math.floor(Math.min(va.balance*0.1,2000));

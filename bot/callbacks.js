@@ -826,50 +826,9 @@ module.exports.registerCallbacks = function(bot, deps) {
         return ctx.answerCbQuery('💰 رصيدك: '+(acc?parseFloat(acc.balance).toFixed(0):0)+' DA', { show_alert:true }).catch(()=>{});
       }
 
-      // ── shop callbacks ──
-      if (data.startsWith('shop_buy_')) {
-        const parts = data.replace('shop_buy_','').split('_');
-        const itemId = parseInt(parts[0]);
-        const uid2   = parseInt(parts[1]);
-        if (ctx.from.id !== uid2) return ctx.answerCbQuery('🚫 هذه ليست قائمتك!', { show_alert:true }).catch(()=>{});
-        const { get: dbGet, run: dbRun } = require('../database/db');
-        const items = [
-          { id:1, name:'🛡️ درع الحماية',  price:500  },
-          { id:2, name:'⭐ نجمة VIP',      price:1000 },
-          { id:3, name:'🎯 تذكرة مليون',   price:300  },
-          { id:4, name:'🎰 رمز سلوت ×2',   price:200  },
-          { id:5, name:'📦 صندوق مفاجأة',  price:150  },
-        ];
-        const item = items.find(i=>i.id===itemId);
-        if (!item) return ctx.answerCbQuery('❌ منتج غير موجود', {show_alert:true}).catch(()=>{});
-        const acc = await dbGet('SELECT balance FROM pro_bank_accounts WHERE user_id=$1',[uid2]).catch(()=>null);
-        if (!acc || parseFloat(acc.balance) < item.price)
-          return ctx.answerCbQuery('❌ رصيدك غير كافٍ! تحتاج '+item.price+' DA', {show_alert:true}).catch(()=>{});
-        await dbRun('UPDATE pro_bank_accounts SET balance=balance-$1 WHERE user_id=$2',[item.price, uid2]).catch(()=>{});
-        await dbRun("INSERT INTO pro_bank_transactions(from_id,to_id,amount,fee,type,note) VALUES($1,0,$2,0,'shop_purchase',$3)", [uid2, item.price, item.name]).catch(()=>{});
-        // تنفيذ المنتج
-        if (itemId === 5) {
-          const bonus = Math.floor(Math.random()*1900)+100;
-          await dbRun('UPDATE pro_bank_accounts SET balance=balance+$1 WHERE user_id=$2',[bonus,uid2]).catch(()=>{});
-          await dbRun("INSERT INTO pro_bank_transactions(from_id,to_id,amount,fee,type,note) VALUES(0,$1,$2,0,'shop_box','صندوق مفاجأة')", [uid2, bonus]).catch(()=>{});
-          return ctx.answerCbQuery('📦 فتحت الصندوق وربحت '+bonus+' DA! 🎉', {show_alert:true}).catch(()=>{});
-        }
-        await ctx.answerCbQuery('✅ اشتريت '+item.name+'!', {show_alert:true}).catch(()=>{});
-        const newBal = await dbGet('SELECT balance FROM pro_bank_accounts WHERE user_id=$1',[uid2]).then(r=>r?.balance||0).catch(()=>0);
-        await ctx.editMessageText(
-          '✅ *تمت عملية الشراء!*\n\n'+item.name+'\n💰 المبلغ: '+item.price+' DA\n👛 رصيدك الآن: '+parseFloat(newBal).toFixed(0)+' DA',
-          { parse_mode:'Markdown', reply_markup:{ inline_keyboard:[[{text:'🏪 العودة للمتجر', callback_data:'shop_back_'+uid2}]]}}
-        ).catch(()=>{});
-        return;
-      }
-
-      if (data === 'shop_close') {
-        await ctx.deleteMessage().catch(()=>{});
-        return ctx.answerCbQuery('').catch(()=>{});
-      }
-
-      if (data.startsWith('shop_back_')) {
-        return ctx.answerCbQuery('🏪 اكتب /متجر لفتح المتجر مجدداً').catch(()=>{});
+      // ── المتجر (utils/shop_ui.js): shop_* للمستخدم والأدمن؛ فحص الملكية والصلاحية داخل الوحدة ──
+      if (data.startsWith('shop_')) {
+        if (await require('../utils/shop_ui').handleCallback(ctx, data)) return;
       }
 
       // ── bank callbacks ──
